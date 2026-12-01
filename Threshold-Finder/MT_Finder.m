@@ -81,12 +81,12 @@ end
 
 
 
-%% safe padel
-% disp('System ready. Press the safety pedal to start.');
-% tms.pedal.control = s_tms.inputSingleScan;
-% while tms.pedal.control == 0
-%     tms.pedal.control = s_tms.inputSingleScan;                              % check inputs
-% end
+% safe padel
+disp('System ready. Press the safety pedal to start.');
+tms.pedal.control = s_tms.inputSingleScan;
+while tms.pedal.control == 1
+    tms.pedal.control = s_tms.inputSingleScan;                              % check inputs
+end
 
 
 %% WHILE LOOP CONTROL
@@ -199,7 +199,7 @@ while run_next_intensity                                                    % IN
             RMS.inrange = RMS.value >= emg.rms.min && RMS.value <= emg.rms.max; % ASSESS WHETHER RMS IS IN RANGE
             
             %% PRESENT TMS IF RMS IS IN RANGE AND IT HAS BEEN LONG ENOUGH SINCE THE LAST PULSE
-            if RMS.inrange && ~wait  % && tms.pedal.control == 1    
+            if RMS.inrange && ~wait  && tms.pedal.control == 0    
                 [tms] = mt_present_TMS(s_tms,tms);                            % PRESENT TMS IF ALL CRITERIONS MET
             end
         end
@@ -237,8 +237,8 @@ while run_next_intensity                                                    % IN
 
                     %% plot figure (if it's rmt, show individual trial each time, if it's amt, show averaged trials since start)
                     if strcmp(version.mt, 'Rest')
-                    display.averagedtrial = reshape(mean(emg.data.raw( ...
-                        idx.intensity,tms.intensity.same,tms.currenttrial,:),3),[],1);
+                        display.averagedtrial = reshape(mean(emg.data.raw( ...
+                            idx.intensity,tms.intensity.same,tms.currenttrial,:),3),[],1);
                     elseif strcmp(version.mt, 'Active')
                         display.averagedtrial = reshape(mean(emg.data.raw( ...
                             idx.intensity,tms.intensity.same,1:tms.currenttrial,:),3),[],1);
@@ -291,6 +291,7 @@ while run_next_intensity                                                    % IN
 
             %% MEASURE MEP
             options.mep.baseline = 1:(abs(emg.mep.record.before)-1);
+            options.mep.window = emg.mep.window;
             [mep,options.mep] = MEP(average.raw, s_asynch.Rate, abs(emg.mep.record.before),options.mep);
 
 
@@ -384,10 +385,6 @@ input.mean_p2p.Text = sprintf('%.1f mV',mean(emg.mep.summary(:,:,:,2), 'all', 'o
 input.timetoken.Text =  sprintf('%.0f mins', system.total./60);
 input.threshold.Text = sprintf('%d%%',MT.value);
 input.ratio.Text = sprintf('%d / %d', mt(MT.index,1,1), mt(MT.index,1,2));
-
-
-
-
 
 
 

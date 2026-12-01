@@ -1,3 +1,4 @@
+
 function [rms,bar,target,options] = mt_display_bar(MVC,baseline,RMS,win,wsize,options)
 % This function displays a bar and a target. The bar can represent grip force.
 % Each RMS vector corresponds to one display frame. When used in a while loop,
