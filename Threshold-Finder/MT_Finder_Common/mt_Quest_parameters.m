@@ -12,9 +12,10 @@ quest.q = QuestCreate(quest.guess, ...
     quest.delta,quest.gamma,quest.grain,quest.range);                       % create QUEST model
 quest.q.normalizePdf=1;
 
-tms.intensity.quest = QuestQuantile(quest.q);                               % first Intensity
-tms.intensity.same = 1;                                                     % Binary research only test intensity once, but QUEST may test mulitple times. this variable control this 
-quest.range = tms.intensity.quest : tms.resolution:tms.intensity.min;
+quest.intensity.first = QuestQuantile(quest.q);                               % first Intensity
+quest.intensity.rep = 1;                                                     % Binary research only test intensity once, but QUEST may test mulitple times. this variable control this 
+
+% quest.range = quest.intensity: tms.resolution:tms.intensity.min;
 quest.decision_trials = 10;                                                 % when to stop QUEST
 quest.max_trials = 30;                                                     
 

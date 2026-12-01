@@ -568,6 +568,7 @@ function saveSettings(fig, input)
     %% Common settings
     settings.outputFolder = input.savefolder.Value;
     settings.subjectID    = input.subjectID.Value;
+    settings.subject      = ['S' settings.subjectID];                                         % prompt user for filename here
     settings.muscle       = input.muscle.Value;
     %% Selected mode
     settings.MT = input.modeGroup.SelectedObject.Text;
