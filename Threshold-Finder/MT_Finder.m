@@ -1,7 +1,7 @@
 % ENVIRONMENT______________________________________________________________
-% DOES MAGIC EXIST?
-% DO ALL LIBRARIES EXIST?
-addpath(genpath('D:\TMSMultiLab'));
+mt_configure_environment;
+
+
 % total time taking  (save time started)
 system.start = GetSecs;
 
@@ -10,30 +10,21 @@ system.start = GetSecs;
 
 
 %% CONFIGURE
-%% MT choice - > RMT or AMT
-version.mt = settings.MT; 
-
-%% auto or fast or amt
-version.type = settings.version;   % auto  (in tms_configure)
-                                   % fast
-                                   % amt 
 
 %% subject number and folder
-subject = ['S' settings.subjectID];                                         % prompt user for filename here
-run_time = datestr(now, 'yyyy_mm_dd_HH_MM');                                % time 
-subject_muscle = settings.muscle;
+settings.run_time = datestr(now, 'yyyy_mm_dd_HH_MM');                                % time 
 if settings.algorithm
-    fileName = [subject '_AMT_QUEST_' subject_muscle '_' run_time];         % file name
-elseif  strcmp(version.type, 'auto')
-    fileName = [subject '_RMT_Auto_' subject_muscle '_' run_time];          % file name
-elseif strcmp(version.type, 'fast')
-    fileName = [subject '_RMT_fast_' subject_muscle '_' run_time];          % file name
-elseif strcmp(version.type, 'amt') && ~settings.algorithm
-    fileName = [subject '_AMT_BR_' subject_muscle '_' run_time];            % file name
+    settings.fileName = [settings.subject '_AMT_QUEST_' settings.muscle '_' settings.run_time];         % file name
+elseif  strcmp(settings.version, 'auto')
+    settings.fileName = [settings.subject '_RMT_Auto_' settings.muscle '_' settings.run_time];          % file name
+elseif strcmp(settings.version, 'fast')
+    settings.fileName = [settings.subject '_RMT_fast_' settings.muscle '_' settings.run_time];          % file name
+elseif strcmp(settings.version, 'amt') && ~settings.algorithm
+    settings.fileName = [settings.subject '_AMT_BR_' settings.muscle '_' settings.run_time];            % file name
 end
-save_folder = fullfile(settings.outputFolder, subject);                     % folder path
-if ~exist(save_folder, 'dir')
-    mkdir(save_folder);
+settings.save_folder = fullfile(settings.outputFolder, settings.subject);                     % folder path
+if ~exist(settings.save_folder, 'dir')
+    mkdir(settings.save_folder);
 end                                                                         % create subject folder
 
 
@@ -41,13 +32,13 @@ end                                                                         % cr
 %% CONSTANTS_______________________________________________________________
 
 %% SET UP EMG
-mt_emg_configure;                                                         % CONFIGURE EMG & RMS
+mt_configure_emg;                                                         % CONFIGURE EMG & RMS
 
 %% SET UP TMS DEVICE
-mt_tms_configure;                                                         % CONFIGURE MAGIC TMS COMMUNICATION
+mt_configure_tms;                                                         % CONFIGURE MAGIC TMS COMMUNICATION
 
 %% SET UP National Instruments DEVICE
-mt_ni_configure;                                                          % CONFIGURE NI CARD 
+mt_configure_ni;                                                          % CONFIGURE NI CARD 
 
 %% QUEST CONFIGURE
 mt_Quest_parameters;
@@ -58,7 +49,7 @@ mt_set_mt;                                                                % INIT
 %% IF USER CHOOSE DISPLAY 
 if settings.display
     %% DISPLAY CONSTANT
-    mt_display_configure;
+    mt_configure_display;
 
     %% MVC INSTRUCTIONS
     mt_MVC_instructions;
@@ -70,9 +61,9 @@ if settings.display
     mt_MVC_RMS;
 
     %% SHOW INSTRUCTIONS
-    if strcmp(version.mt, 'Active')
+    if strcmp(settings.MT, 'Active')
         mt_present_instruction(win, wsize, main.amt);                   
-    elseif strcmp(version.mt, 'Rest')
+    elseif strcmp(settings.MT, 'Rest')
         mt_present_instruction(win, wsize, main.rmt);
     end
     WaitSecs(2);
@@ -112,10 +103,10 @@ while run_next_intensity                                                    % IN
     if quest.condition
 
         %% How many times has THIS intensity already been tested?
-        idx.same = nnz(~isnan(mt(idx.intensity,:,1)));
+        idx.rep = nnz(~isnan(mt(idx.intensity,:,1)));
 
         %% Next repeat number
-        tms.intensity.same = idx.same + 1;
+        quest.intensity.rep = idx.rep + 1;
 
         %% Has this intensity already been tested?
         has_value = false;
@@ -133,25 +124,23 @@ while run_next_intensity                                                    % IN
     else
 
         %% Binary search
-        tms.intensity.same = 1;
+        quest.intensity.rep = 1;
 
         %% Has this intensity already been tested?
-        has_value = sum(isnan(mt(idx.intensity,tms.intensity.same,1:2))) ~= 2;
+        has_value = sum(isnan(mt(idx.intensity,quest.intensity.rep,1:2))) ~= 2;
         
         %% FIND MT
         if has_value
             run_next_intensity = false;
-            MT.index = find(mt(:,tms.intensity.same,1) >= tms.hit, 1,'first');
-            MT.value = mt(MT.index,tms.intensity.same,3);
+            MT.index = find(mt(:,quest.intensity.rep,1) >= tms.hit, 1,'first');
+            MT.value = mt(MT.index,quest.intensity.rep,3);
         end
     end
 
     
     %% rms buffer to display bar 
-    if settings.display
         rms.data = [];
         rms.time = [];
-    end
 
     %% IF CURRENT i has not been tested
     while ~has_value                                                        % IF CURRENT i HAS NOT BEEN TESTED
@@ -171,11 +160,12 @@ while run_next_intensity                                                    % IN
         
         %% IS THE TIME DIFFERENCE BETWEEN THE NEXT PULSE AND THE PREVIOUS PULSE GREATER THAN TMS INTERVAL
         % IF RANDOM INTERVAL, SPECIFY HERE...
-        if  strcmp(version.type, 'auto')
-            tms.interval = 7.5 + (rand - 0.5) * 5;
-        end
-        
-        [wait,tms.clock,tms.update.time] = mt_wait(tms.interval, tms.trigger.time);% CHECK TIME INTERIVAL SINCE LAST PULSE
+%         if  strcmp(settings.version, 'auto')
+%             tms.interval = 7.5 + (rand - 0.5) * 5;
+%         end
+        tmp = tms.interval(1) + (tms.interval(2)-tms.interval(1)).*(rand);
+
+        [wait,tms.clock,tms.update.time] = mt_wait(tmp, tms.trigger.time);% CHECK TIME INTERIVAL SINCE LAST PULSE
                                                                             % WAIT allows you to:
                                                                             % 1) keep collecting data after the previous TMS pulse
                                                                             % AND
@@ -187,13 +177,36 @@ while run_next_intensity                                                    % IN
 
         %% MEASURE RMS
         [RMS] = mt_measure_RMS(emg_asynch_chunk(:,emg.muscle) * ni_gain);   % MEASURE RMS FOR EACH CHUNK OF DATA
-        
+
+        %% save data
+        rms.data = [rms.data; RMS.value];
+        rms.time = [rms.time; tms.clock];
+
         %% PRESENT TMS
-        if settings.display 
-            %% DISPLAT REAL-TIME FEEDBACK
+        if settings.display && size(rms.data,1) > emg.filter.size           % If we have enough data to display
+
+            %% DISPLAY REAL-TIME FEEDBACK
             mt_MVC_display;
 
-        elseif ~settings.display && strcmp(version.mt, 'Rest')
+            if target.inwindow.count
+                %% start timer when rms is the first time in the target window
+                if emg.startin == 0                                                 % if this is the first frame inside window
+                    emg.startin = tms.clock;                                        % record start time
+                end
+            
+            
+                %% duration in the target window
+                emg.timeinwindow = tms.clock - emg.startin;                         % duration in the target window
+            
+            
+                %% PRESENT TMS IF RMS IS IN RANGE AND IT HAS BEEN LONG ENOUGH SINCE THE LAST PULSE
+                if emg.timeinwindow > emg.inwindow.tolerate && ~wait && tms.pedal.control == 0                % Force has remained within the target window for 0.1 sec (emg.inwindow.tolerate)
+                    [tms] = mt_present_TMS(s_tms,tms);                              % PRESENT TMS IF ALL CRITERIONS MET
+                end
+            end
+
+
+        elseif ~settings.display && strcmp(settings.MT, 'Rest')
             
             %% ASSESS RMS
             RMS.inrange = RMS.value >= emg.rms.min && RMS.value <= emg.rms.max; % ASSESS WHETHER RMS IS IN RANGE
@@ -232,16 +245,16 @@ while run_next_intensity                                                    % IN
                     tms.currenttrial = tms.currenttrial + 1;                % and current repetition of this intensity
 
                     %% save variables
-                    emg.data.raw(idx.intensity,tms.intensity.same,tms.currenttrial,:) = asynch_data;
-                    emg.baseline.raw(idx.intensity,tms.intensity.same,tms.currenttrial,:) = emg_before;
+                    emg.data.raw(idx.intensity,quest.intensity.rep,tms.currenttrial,:) = asynch_data;
+                    emg.baseline.raw(idx.intensity,quest.intensity.rep,tms.currenttrial,:) = emg_before;
 
                     %% plot figure (if it's rmt, show individual trial each time, if it's amt, show averaged trials since start)
-                    if strcmp(version.mt, 'Rest')
+                    if strcmp(settings.MT, 'Rest')
                         display.averagedtrial = reshape(mean(emg.data.raw( ...
-                            idx.intensity,tms.intensity.same,tms.currenttrial,:),3),[],1);
-                    elseif strcmp(version.mt, 'Active')
+                            idx.intensity,quest.intensity.rep,tms.currenttrial,:),3),[],1);
+                    elseif strcmp(settings.MT, 'Active')
                         display.averagedtrial = reshape(mean(emg.data.raw( ...
-                            idx.intensity,tms.intensity.same,1:tms.currenttrial,:),3),[],1);
+                            idx.intensity,quest.intensity.rep,1:tms.currenttrial,:),3),[],1);
                     end
                     mt_plot(ax,1:emg.asynch.samplesize, ...
                         display.averagedtrial,abs(emg.mep.record.before), ...
@@ -272,21 +285,21 @@ while run_next_intensity                                                    % IN
             R = 0;                                                          % reset R to 0 (re-start the average on next repeat)
 
             %% AVERAGE MEP (across trials of 1:T)
-            if strcmp(version.mt, 'Rest')
-                average.raw = nanmean(emg.data.raw(idx.intensity,tms.intensity.same,tms.currenttrial,:),3);
-                average.baseline = nanmean(emg.baseline.raw(idx.intensity,tms.intensity.same,tms.currenttrial,:),3);
-            elseif strcmp(version.mt, 'Active')
-                average.raw = nanmean(emg.data.raw(idx.intensity,tms.intensity.same,1:tms.currenttrial,:),3);
-                average.baseline = nanmean(emg.baseline.raw(idx.intensity,tms.intensity.same,1:tms.currenttrial,:),3);
+            if strcmp(settings.MT, 'Rest')
+                average.raw = nanmean(emg.data.raw(idx.intensity,quest.intensity.rep,tms.currenttrial,:),3);
+                average.baseline = nanmean(emg.baseline.raw(idx.intensity,quest.intensity.rep,tms.currenttrial,:),3);
+            elseif strcmp(settings.MT, 'Active')
+                average.raw = nanmean(emg.data.raw(idx.intensity,quest.intensity.rep,1:tms.currenttrial,:),3);
+                average.baseline = nanmean(emg.baseline.raw(idx.intensity,quest.intensity.rep,1:tms.currenttrial,:),3);
             end
             
             % save average
-            if strcmp(version.mt, 'Rest')
-                emg.data.average(idx.intensity,tms.intensity.same,tms.currenttrial,:) = average.raw;
-                emg.baseline.average(idx.intensity,tms.intensity.same,tms.currenttrial,:) = average.baseline;
-            elseif strcmp(version.mt, 'Active')
-                emg.data.average(idx.intensity,tms.intensity.same,1,:) = average.raw;
-                emg.baseline.average(idx.intensity,tms.intensity.same,1,:) = average.baseline;
+            if strcmp(settings.MT, 'Rest')
+                emg.data.average(idx.intensity,quest.intensity.rep,tms.currenttrial,:) = average.raw;
+                emg.baseline.average(idx.intensity,quest.intensity.rep,tms.currenttrial,:) = average.baseline;
+            elseif strcmp(settings.MT, 'Active')
+                emg.data.average(idx.intensity,quest.intensity.rep,1,:) = average.raw;
+                emg.baseline.average(idx.intensity,quest.intensity.rep,1,:) = average.baseline;
             end
 
             %% MEASURE MEP
@@ -304,18 +317,18 @@ while run_next_intensity                                                    % IN
             
 
             %% save variables
-            if strcmp(version.mt, 'Rest')
-                emg.mep.summary(idx.intensity,tms.intensity.same,tms.currenttrial,:) = [mep.inrange,mep.amp(1),emg.baseline.amplitude,i];
-            elseif strcmp(version.mt, 'Active')
-                emg.mep.summary(idx.intensity,tms.intensity.same,1,:) = [mep.inrange,mep.amp(1),emg.baseline.amplitude,i];
+            if strcmp(settings.MT, 'Rest')
+                emg.mep.summary(idx.intensity,quest.intensity.rep,tms.currenttrial,:) = [mep.inrange,mep.amp(1),emg.baseline.amplitude,i];
+            elseif strcmp(settings.MT, 'Active')
+                emg.mep.summary(idx.intensity,quest.intensity.rep,1,:) = [mep.inrange,mep.amp(1),emg.baseline.amplitude,i];
             end
 
 
             %% UPDATE mt
             if mep.inrange
-                mt(idx.intensity,tms.intensity.same,1) = mt(idx.intensity,tms.intensity.same,1) + 1;   % HIT = SET mt(i,1)+1
+                mt(idx.intensity,quest.intensity.rep,1) = mt(idx.intensity,quest.intensity.rep,1) + 1;   % HIT = SET mt(i,1)+1
             else
-                mt(idx.intensity,tms.intensity.same,2) = mt(idx.intensity,tms.intensity.same,2) + 1;   % MISS = SET mt(i,2)+1
+                mt(idx.intensity,quest.intensity.rep,2) = mt(idx.intensity,quest.intensity.rep,2) + 1;   % MISS = SET mt(i,2)+1
             end
 
             %% DISPLAY PROGRESS TO USER____________________________________
@@ -329,8 +342,8 @@ while run_next_intensity                                                    % IN
             end
 
             %% ASSESS mt
-                hit.count = mt(idx.intensity,tms.intensity.same,1) == tms.hit;                               % mt(i,1) == tms.hit? (true/false)
-                miss.count = mt(idx.intensity,tms.intensity.same,2) == tms.miss;                             % mt(i,2) == tms.miss? (true/false)
+                hit.count = mt(idx.intensity,quest.intensity.rep,1) == tms.hit;                               % mt(i,1) == tms.hit? (true/false)
+                miss.count = mt(idx.intensity,quest.intensity.rep,2) == tms.miss;                             % mt(i,2) == tms.miss? (true/false)
 
             %% choice of QUEST
             if quest.condition
@@ -353,7 +366,7 @@ while run_next_intensity                                                    % IN
             %% Exit CURRENT INTENSITY
             if hit.count || miss.count  
                 %% SHOW HIT/MISS
-                input.history.ratio.Text = sprintf('%d / %d', mt(idx.intensity,tms.intensity.same,1), mt(idx.intensity,tms.intensity.same,2));
+                input.history.ratio.Text = sprintf('%d / %d', mt(idx.intensity,quest.intensity.rep,1), mt(idx.intensity,quest.intensity.rep,2));
                 %% Update / create intensity button
                 input = updateIntensity(input);
                 %% save variables
@@ -389,7 +402,7 @@ input.ratio.Text = sprintf('%d / %d', mt(MT.index,1,1), mt(MT.index,1,2));
 
 
 %% save file
-save(fullfile(save_folder,[fileName,'.mat']));
+save(fullfile(settings.save_folder,[settings.fileName,'.mat']));
 
 
 %% clean all

@@ -27,7 +27,7 @@ emg.baseline.after = -1;
 emg.mep.on = 10;                                                            % start of MEP measurement window after TMS
 emg.mep.off = 50;                                                           % end of MEP measurement window after TMS
 
-switch version.mt
+switch settings.MT
     case 'Active'
         emg.mep.min = 0.2;                                                  % minimum acceptable MEP amplitude for a Hit (mV)
     case 'Rest'
